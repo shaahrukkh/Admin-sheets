@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheet Admin Dashboard</title>
+    <style>
+        :root {
+            --primary: #0f9d58; /* Google Green */
+            --dark: #202124;
+            --bg: #f8f9fa;
+            --danger: #d93025;
+        }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; background: var(--bg); color: #3c4043; }
+
+        /* --- 1. LOGIN SCREEN STYLES --- */
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
+            background: #ffffff; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .login-box {
+            background: white; padding: 40px; border: 1px solid #dadce0; border-radius: 8px; text-align: center; width: 320px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .login-box h2 { margin-top: 0; color: var(--dark); }
+        .login-box input {
+            width: 100%; padding: 12px; margin: 15px 0; border: 1px solid #dadce0; border-radius: 4px; box-sizing: border-box; font-size: 16px;
+        }
+        .login-box button {
+            width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold;
+        }
+        .login-box button:hover { background: #0b8047; }
+        #errorMsg { color: var(--danger); font-size: 14px; margin-top: 10px; display: none; }
+
+        /* --- 2. DASHBOARD STYLES --- */
+        #dashboard { display: none; } /* Hidden initially */
+        
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #e0e0e0; }
+        .search-box { padding: 12px; width: 300px; border-radius: 24px; border: 1px solid #dfe1e5; outline: none; padding-left: 20px; font-size: 16px; }
+        
+        /* Last Opened Alert */
+        .last-opened {
+            background: #e6f4ea; border: 1px solid #ceead6; padding: 15px; border-radius: 8px;
+            margin-bottom: 25px; display: none; color: #0d652d;
+        }
+        .last-opened a { font-weight: bold; color: #0d652d; text-decoration: underline; cursor: pointer;}
+
+        /* Filters */
+        .filters { margin-bottom: 25px; display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
+        .filter-btn {
+            padding: 8px 18px; border: 1px solid #dadce0; border-radius: 20px; 
+            background: white; cursor: pointer; font-size: 14px; transition: 0.2s; white-space: nowrap;
+        }
+        .filter-btn:hover { background: #f1f3f4; }
+        .filter-btn.active { background: #e8f0fe; color: #1967d2; border-color: #e8f0fe; font-weight: bold; }
+
+        /* Cards Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .card {
+            background: white; border: 1px solid #dadce0; border-radius: 8px; padding: 20px;
+            transition: box-shadow 0.3s; display: flex; flex-direction: column; position: relative;
+        }
+        .card:hover { box-shadow: 0 4px 12px rgba(60,64,67,0.15); border-color: transparent; }
+        
+        .card-cat { font-size: 11px; text-transform: uppercase; color: #5f6368; letter-spacing: 0.5px; margin-bottom: 10px; font-weight: bold;}
+        .card-icon { font-size: 32px; margin-bottom: 10px; }
+        .card h3 { margin: 0 0 5px 0; font-size: 18px; color: #202124; }
+        .card p { margin: 0 0 20px 0; font-size: 14px; color: #5f6368; line-height: 1.5; }
+        
+        .open-btn {
+            margin-top: auto; text-decoration: none; background: white; color: var(--primary);
+            border: 1px solid var(--primary); padding: 8px; text-align: center; border-radius: 4px; font-weight: 500; transition: 0.2s;
+        }
+        .open-btn:hover { background: var(--primary); color: white; }
+
+        /* Mobile Adjustments */
+        @media (max-width: 600px) {
+            .header { flex-direction: column; align-items: flex-start; gap: 15px; }
+            .search-box { width: 100%; box-sizing: border-box; }
+            .login-box { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <div style="font-size: 40px; margin-bottom: 10px;">🔒</div>
+            <h2>Admin Access</h2>
+            <input type="password" id="passwordInput" placeholder="Enter Password">
+            <button onclick="checkLogin()">Unlock Dashboard</button>
+            <p id="errorMsg">Incorrect Password!</p>
+        </div>
+    </div>
+
+    <div id="dashboard">
+        <div class="container">
+            <div class="header">
+                <h2>📊 Sheet Manager</h2>
+                <input type="text" id="searchInput" class="search-box" placeholder="Search sheets..." onkeyup="renderSheets()">
+            </div>
+
+            <div id="lastOpenedBox" class="last-opened">
+                🕒 You last opened: <a id="lastOpenedLink" target="_blank" href="#">Sheet Name</a>
+            </div>
+
+            <div class="filters" id="filterContainer">
+                <button class="filter-btn active" onclick="filterByCat('All')">All</button>
+                </div>
+
+            <div class="grid" id="cardsContainer">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 🛠️ SETTINGS & DATA
+        // ==========================================
+        
+        const LOGIN_PASSWORD = "mvvnl123"; // PASSWORD SET HERE
+
+        // Apni Sheets Yahan Add Karein:
+        const sheetsData = [
+            { 
+                title: "Master Data", 
+                cat: "Office", 
+                desc: "Main employee database and records.", 
+                icon: "🏢",
+                link: "https://docs.google.com/spreadsheets/" 
+            },
+            { 
+                title: "Daily Billing", 
+                cat: "Finance", 
+                desc: "Daily electricity billing logs.", 
+                icon: "⚡",
+                link: "https://docs.google.com/spreadsheets/" 
+            },
+            { 
+                title: "Pending Payments", 
+                cat: "Finance", 
+                desc: "List of consumers with dues.", 
+                icon: "💰",
+                link: "https://docs.google.com/spreadsheets/" 
+            },
+            { 
+                title: "Area Complaints", 
+                cat: "Support", 
+                desc: "Consumer complaint tracker.", 
+                icon: "📞",
+                link: "https://docs.google.com/spreadsheets/" 
+            },
+            { 
+                title: "Attendance", 
+                cat: "HR", 
+                desc: "Staff daily attendance sheet.", 
+                icon: "📝",
+                link: "https://docs.google.com/spreadsheets/" 
+            },
+        ];
+
+        // ==========================================
+        // ⚙️ SYSTEM LOGIC
+        // ==========================================
+
+        let activeCategory = 'All';
+
+        // 1. LOGIN FUNCTION
+        function checkLogin() {
+            const input = document.getElementById('passwordInput').value;
+            const error = document.getElementById('errorMsg');
+            
+            if(input === LOGIN_PASSWORD) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                checkLastOpened(); // Load last opened data
+            } else {
+                error.style.display = 'block';
+                // Shake effect for wrong password
+                const box = document.querySelector('.login-box');
+                box.style.transform = "translateX(10px)";
+                setTimeout(() => box.style.transform = "translateX(0)", 100);
+            }
+        }
+
+        // Enter key to login
+        document.getElementById('passwordInput').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') checkLogin();
+        });
+
+        // 2. RENDER SHEETS
+        function renderSheets() {
+            const container = document.getElementById('cardsContainer');
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = sheetsData.filter(item => {
+                const matchSearch = item.title.toLowerCase().includes(search) || item.desc.toLowerCase().includes(search);
+                const matchCat = activeCategory === 'All' || item.cat === activeCategory;
+                return matchSearch && matchCat;
+            });
+
+            if(filtered.length === 0) {
+                container.innerHTML = '<p style="color:#666; text-align:center; grid-column:1/-1;">No sheets found.</p>';
+                return;
+            }
+
+            filtered.forEach(sheet => {
+                const card = `
+                    <div class="card">
+                        <div class="card-cat">${sheet.cat}</div>
+                        <div class="card-icon">${sheet.icon}</div>
+                        <h3>${sheet.title}</h3>
+                        <p>${sheet.desc}</p>
+                        <a href="${sheet.link}" target="_blank" class="open-btn" onclick="saveLastOpened('${sheet.title}', '${sheet.link}')">Open Sheet ↗</a>
+                    </div>
+                `;
+                container.innerHTML += card;
+            });
+        }
+
+        // 3. CATEGORY FILTERS
+        function initFilters() {
+            const cats = ['All', ...new Set(sheetsData.map(s => s.cat))];
+            const btnContainer = document.getElementById('filterContainer');
+            
+            btnContainer.innerHTML = cats.map(cat => 
+                `<button class="filter-btn ${cat === 'All' ? 'active' : ''}" onclick="filterByCat('${cat}')">${cat}</button>`
+            ).join('');
+        }
+
+        function filterByCat(cat) {
+            activeCategory = cat;
+            // Update button styles
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.textContent === cat) btn.classList.add('active');
+            });
+            renderSheets();
+        }
+
+        // 4. LAST OPENED TRACKING
+        function saveLastOpened(name, link) {
+            localStorage.setItem('mvvnl_lastName', name);
+            localStorage.setItem('mvvnl_lastLink', link);
+            checkLastOpened();
+        }
+
+        function checkLastOpened() {
+            const name = localStorage.getItem('mvvnl_lastName');
+            const link = localStorage.getItem('mvvnl_lastLink');
+            
+            if(name && link) {
+                const box = document.getElementById('lastOpenedBox');
+                const linkTag = document.getElementById('lastOpenedLink');
+                box.style.display = 'block';
+                linkTag.textContent = name;
+                linkTag.href = link;
+                // Click event update na ho isliye onclick reset
+                linkTag.onclick = () => saveLastOpened(name, link); 
+            }
+        }
+
+        // INIT
+        initFilters();
+        renderSheets();
+
+    </script>
+</body>
+</html>
